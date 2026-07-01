@@ -74,7 +74,20 @@ export async function runTracker(): Promise<void> {
 
   // Batch-write all new rows in a single Sheets API call
   if (newTransactions.length > 0) {
-    await appendTransactionBatch(auth, newTransactions.map((n) => n.tx));
+    try {
+      await appendTransactionBatch(auth, newTransactions.map((n) => n.tx));
+    } catch (err) {
+      // If the Sheets write fails, bail out WITHOUT labeling emails as tracked.
+      // Leaving them unlabeled means the next run will re-fetch and retry them,
+      // preventing silent data loss. If we labeled them on write failure, those
+      // transactions would be permanently lost.
+      console.error(
+        `  Sheets batch write failed — ${newTransactions.length} transactions NOT written. ` +
+        `Emails left unlabeled so the next run can retry.`,
+        err
+      );
+      return;
+    }
 
     // Label each successfully processed email as tracked
     for (const { tx, emailId } of newTransactions) {
