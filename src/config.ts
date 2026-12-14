@@ -2,6 +2,23 @@ import "dotenv/config";
 import type { FeeTable } from "./types.js";
 
 /**
+ * Reads a required environment variable and throws a descriptive error at
+ * startup if it is missing or empty. TypeScript's ! non-null assertion is
+ * compile-time only; it does not throw at runtime, so callers would receive
+ * undefined silently. This function makes the failure loud and early.
+ */
+function requireEnv(name: string): string {
+  const val = process.env[name];
+  if (!val) {
+    throw new Error(
+      `Missing required environment variable: ${name}. ` +
+      `Copy .env.example to .env and fill in all required values.`
+    );
+  }
+  return val;
+}
+
+/**
  * Platform fee calculators — pure functions keyed by platform name.
  * Update these functions (not the Claude prompt) when platforms change their fee structures.
  * Each function accepts the gross sale price and returns the total fee in dollars.
@@ -38,13 +55,15 @@ export const RESELL_SENDERS: string[] = [
 
 /**
  * Validated, typed configuration object assembled from environment variables.
- * Throws at startup if required env vars are missing (via ! non-null assertion).
+ * requireEnv() throws at process startup if any required variable is absent —
+ * this surfaces misconfiguration immediately rather than causing cryptic API
+ * errors deep in the call stack.
  */
 export const config = {
   google: {
-    clientId:    process.env.GOOGLE_CLIENT_ID!,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    redirectUri: process.env.GOOGLE_REDIRECT_URI ?? "http://localhost:3000/oauth/callback",
+    clientId:     requireEnv("GOOGLE_CLIENT_ID"),
+    clientSecret: requireEnv("GOOGLE_CLIENT_SECRET"),
+    redirectUri:  process.env.GOOGLE_REDIRECT_URI ?? "http://localhost:3000/oauth/callback",
     scopes: [
       "https://www.googleapis.com/auth/gmail.modify", // read emails + apply labels
       "https://www.googleapis.com/auth/gmail.send",   // send weekly report
@@ -52,10 +71,10 @@ export const config = {
     ],
   },
   anthropic: {
-    apiKey: process.env.ANTHROPIC_API_KEY!,
+    apiKey: requireEnv("ANTHROPIC_API_KEY"),
   },
   yourEmail:     process.env.YOUR_EMAIL ?? "kamerondear@gmail.com",
-  sheetId:       process.env.GOOGLE_SHEET_ID!,
+  sheetId:       requireEnv("GOOGLE_SHEET_ID"),
   resellSenders: RESELL_SENDERS,
   feeRates:      FEE_RATES,
 };
